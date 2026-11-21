@@ -82,8 +82,8 @@ fn the_real_tree_loads_every_widget() {
     assert!(res.status.success(), "config failed: {}", stderr(&res));
     let stdout = String::from_utf8_lossy(&res.stdout);
     assert!(
-        stdout.contains("widgets     6"),
-        "expected the six example widgets, got:\n{stdout}"
+        stdout.contains("widgets     7"),
+        "expected the seven example widgets, got:\n{stdout}"
     );
 }
 
@@ -105,10 +105,18 @@ fn the_real_tree_renders_without_starting_any_script() {
     let files = pngs(&out);
     assert_eq!(
         files.len(),
-        7,
-        "expected 6 widget PNGs + composite, got {files:?}"
+        8,
+        "expected 7 widget PNGs + composite, got {files:?}"
     );
-    for id in ["clock", "load", "credits", "lastfm", "nowplaying", "stock"] {
+    for id in [
+        "clock",
+        "load",
+        "credits",
+        "lastfm",
+        "nowplaying",
+        "stock",
+        "eyes",
+    ] {
         assert!(
             files.iter().any(|f| f == &format!("{id}.png")),
             "{id}.png missing from {files:?}"
@@ -136,5 +144,5 @@ fn every_example_widget_file_parses_on_its_own() {
         );
         checked += 1;
     }
-    assert_eq!(checked, 6, "expected six example widget files");
+    assert_eq!(checked, 7, "expected seven example widget files");
 }

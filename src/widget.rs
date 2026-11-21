@@ -224,11 +224,21 @@ fn draw_element(
         }
         Element::Icon(spec) => {
             let pad = spec.padding.0;
-            let path = match (&spec.svg, &spec.bitmap) {
-                (Some(p), _) => p.clone(),
-                (_, Some(p)) => p.clone(),
+            // The path is a template, expanded per repaint: `eyes-{{frame}}.svg`
+            // becomes `eyes-open.svg`. A plain path comes back unchanged, so this
+            // costs nothing for the icons that never animate. That is what makes a
+            // frame-swap animation possible without a second renderer — the script
+            // emits `frame=...`, the value changes, the widget repaints, and the
+            // icon cache sees a different path (its key includes the path).
+            let template = match (&spec.svg, &spec.bitmap) {
+                (Some(p), _) | (_, Some(p)) => p.to_string_lossy().into_owned(),
                 _ => return,
             };
+            // Nothing to draw until every `{{key}}` in the path has a value.
+            if !values.filled(&template) {
+                return;
+            }
+            let path = std::path::PathBuf::from(values.expand(&template));
             let target_h = (slot.h - pad.vertical()).max(1.0);
             let height_px = (target_h * ctx.scale).round().max(1.0) as u32;
             match ctx.icons.get(&path, height_px, spec.tint, ctx.scale) {

@@ -26,7 +26,7 @@ stratum render examples/widgets.toml --frames 3
 
 ## `desktop/` — the configuration this project actually runs
 
-The real XDG tree: one config file, six widget files, six scripts, three assets.
+The real XDG tree: one config file, seven widget files, seven scripts, six assets.
 Copy it to `~/.config/stratum/` or point `stratum` at it directly:
 
 ```sh
@@ -42,6 +42,7 @@ stratum live   examples/desktop/config.toml            # on the desktop
 | `credits` | OpenRouter credit donut, `weight = 0.8`, no background | `OPENROUTER_API_KEY` or `~/.config/stratum/secrets/openrouter.key` |
 | `lastfm` | now playing / last scrobble + "3m ago" | `LASTFM_API_KEY` + `LASTFM_USER`, or the two files in `~/.config/stratum/secrets/` |
 | `stock` | filled line graph + one label, from an HTTP JSON endpoint | nothing (Yahoo Finance needs no key); `STRATUM_TICKER` picks the symbol |
+| `eyes` | an animated icon — three SVG frames blinked by a script | nothing |
 | `nowplaying` | progress donut + "Artist — Title", from a source chain | nothing (MediaRemote, then Music/Spotify, then Last.fm) |
 
 None of the scripts are required for the tree to work: `credits.sh` prints
@@ -52,6 +53,10 @@ widget should read as a sentence in every state, never as half a template.
 Secrets belong outside the repo, in `~/.config/stratum/secrets/` (mode `700`,
 files `600`). Nothing here reads a key from a config file, and `credits.sh` hands
 its token to `curl` through stdin so it never appears in `ps`.
+
+`eyes.sh` is the smallest possible animation: it prints `frame=open|half|closed`
+and the widget's templated `svg` path picks the file. Worth reading if you want
+to animate an icon — the same three-line idea drives a spinner or a pulsing dot.
 
 `nowplaying.sh` is worth reading as a worked example of a hard data source: it
 chains MediaRemote → Music/Spotify AppleScript → Last.fm → cache, labels each hop

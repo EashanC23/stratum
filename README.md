@@ -342,12 +342,12 @@ Two sets ship with the repo, and both are rendered by the same command:
 ```sh
 stratum fixture                             # star.svg + diamond.png for the tour
 stratum render examples/widgets.toml        # seven widgets, one file, inline commands
-stratum render examples/desktop/config.toml # the real tree: 6 widgets + 6 scripts
+stratum render examples/desktop/config.toml # the real tree: 7 widgets + 7 scripts
 ```
 
 `examples/desktop/` is not a mock-up — it is the configuration this project runs
-day to day, copied in whole: a `config.toml`, six widget files, six scripts and
-three assets. It is the fastest way to see how a multi-widget tree is laid out, and
+day to day, copied in whole: a `config.toml`, seven widget files, seven scripts and
+six assets. It is the fastest way to see how a multi-widget tree is laid out, and
 the scripts double as worked examples of the data contract.
 
 | widget | what it shows | needs |
@@ -358,6 +358,7 @@ the scripts double as worked examples of the data contract.
 | `lastfm` | icon + label + "3m ago", one API call | a Last.fm key and user |
 | `nowplaying` | progress donut + track, from a four-source chain | nothing |
 | `stock` | filled line graph + one label, from an HTTP JSON endpoint | nothing (keyless) or `STRATUM_TICKER` |
+| `eyes` | an animated icon: three SVG frames, blinked by the script | nothing |
 
 Neither set needs a key to *render*: `credits` prints `label=no API key`,
 `lastfm` prints `label=lastfm: no key/user`, and `nowplaying` says
@@ -595,7 +596,9 @@ Widget level:
 
 Per element: **text** takes `value`, `kind` (`static`/`dynamic`), `value_key`,
 `font`, `size`, `color`, `align`, `padding`, `max_chars`, `background`;
-**icon** takes `svg` or `bitmap`, `size`, `tint`, `padding`; **graph** takes
+**icon** takes `svg` or `bitmap`, `size`, `tint`, `padding` — and both paths are
+**templates**, so `svg = "eyes-{{frame}}.svg"` lets a script choose the file
+(that is how an animated icon works: `examples/desktop/widgets/eyes.toml`); **graph** takes
 `kind`, `data` or `data_key`, `colors`, `width`, `height`, `thickness`, `weight`,
 `filled`.
 
@@ -628,6 +631,7 @@ Script: `file` or inline `command`, `interpreter`, `interval`, `timeout_ms`,
 | a clickable state toggle | `click_through = false`, `on = ["click"]`, `interval = 0.0` |
 | switch a widget off without deleting it | `enabled = false` — the file stays in `widgets/`, `dump` still validates it, and flipping it back needs no restart |
 | a stock ticker | `graph` with `kind = "line"`, `filled = true`, `data_key = "series"`; script prints `series=…` from a quote endpoint — `examples/desktop/widgets/stock.toml` |
+| an animated icon | template `svg` (`eyes-{{frame}}.svg`), one file per frame, script prints `frame=…` on a short `interval` — `resvg` cannot animate, the runtime swaps files |
 | a widget that follows the active app | `on = ["space-change"]` and read `STRATUM_EVENT` |
 | what is playing right now | `command = "stratum nowplaying"` — the OS Now Playing dictionary; on macOS 26 that is gated for CLI callers, so chain it with the app's AppleScript or Last.fm — HANDOFF §5 has the ordering and `--why` explains an empty answer |
 
@@ -666,7 +670,7 @@ that happens. Widgets repaint only when their values actually change.
 ## Testing
 
 ```sh
-cargo test                     # 74 tests: 56 unit, 11 CLI, 4 examples, 2 golden (+1 doctest)
+cargo test                     # 76 tests: 57 unit, 12 CLI, 4 examples, 2 golden (+1 doctest)
 cargo test --test cli          # drives the real binary: exit codes, PNGs, dump round-trip
 cargo test --test examples     # the docs are executed: both example trees render offline
 cargo test --test golden       # compares 9 widgets × 1x/2x against committed PNGs
@@ -839,7 +843,7 @@ Local project — no public repository or issue tracker yet. Start with
 [rust-url]: https://www.rust-lang.org/
 [platform-shield]: https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey?style=for-the-badge&logo=apple
 [platform-url]: https://www.apple.com/macos/
-[tests-shield]: https://img.shields.io/badge/tests-74%20passing-brightgreen?style=for-the-badge
+[tests-shield]: https://img.shields.io/badge/tests-76%20passing-brightgreen?style=for-the-badge
 [tests-url]: tests/
 [binary-shield]: https://img.shields.io/badge/release-3.7%20MB-blue?style=for-the-badge
 [binary-url]: HANDOFF.md#12-performance-and-resource-profile

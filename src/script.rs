@@ -642,6 +642,19 @@ mod tests {
     }
 
     #[test]
+    fn filled_tells_a_template_from_a_broken_one() {
+        let v = parse("who=world\nempty=\n", ScriptFormat::KeyValue);
+        assert!(v.filled("hello {{who}}"));
+        assert!(v.filled("no template at all"));
+        assert!(v.filled("world.svg"), "a plain path needs no key");
+        // A key that has not arrived yet, or arrived empty, is not filled — the
+        // icon must wait rather than paint `eyes-.svg`.
+        assert!(!v.filled("eyes-{{frame}}.svg"));
+        assert!(!v.filled("eyes-{{empty}}.svg"));
+        assert!(v.filled("literal {{unterminated"), "a stray brace is text");
+    }
+
+    #[test]
     fn series_parsing() {
         let v = parse("load=1,2,3  4\n", ScriptFormat::KeyValue);
         assert_eq!(v.series("load"), Some(vec![1.0, 2.0, 3.0, 4.0]));

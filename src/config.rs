@@ -468,6 +468,15 @@ fn resolve_widget_paths(w: &mut WidgetSpec, base: &Path, script_dirs: &[PathBuf]
             if path.is_absolute() {
                 continue;
             }
+            // A templated icon path names no file yet (`eyes-{{frame}}.svg`), so
+            // the is_file() probe below can never succeed and the path would stay
+            // relative — resolved against the daemon's working directory at draw
+            // time instead of this widget file's directory. Anchor it lexically.
+            if path.to_string_lossy().contains("{{") {
+                *slot =
+                    Some(std::path::absolute(base.join(path)).unwrap_or_else(|_| base.join(path)));
+                continue;
+            }
             let mut tried = vec![base.join(path)];
             tried.extend(script_dirs.iter().map(|d| d.join(path)));
             tried.push(path.clone());

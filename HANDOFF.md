@@ -237,6 +237,35 @@ Three rules decide what happens when new data lands mid-flight:
 | series **length** changed | snap to the new series (`animation_ms` is meaningless between a 3-point and a 60-point series) |
 | `animation_ms = 0` | snap always |
 
+**Icons animate by frame swap, not by SMIL.** `resvg` renders a static SVG
+subset — the vendored README says so outright ("no events and no animations") and a
+probe confirms it: an SVG with `<animate attributeName="width">` and an animated
+`opacity` renders at its base attributes and two renders 1.5 s apart are
+byte-identical. So the icon path is a **template** expanded at draw time
+(`src/widget.rs`, `values.expand`), and the script picks the frame:
+
+    svg = "../assets/eyes-{{frame}}.svg"     script prints frame=open|half|closed
+
+The value changing marks the widget dirty (the same rule that repaints a text
+widget) and the icon cache keys on the path, so each frame rasterises once.
+Measured cost: ~1-2 ms per SVG at 40 pt / 2x, 20 distinct icons in 0.04-0.09 s.
+
+Two details that make it work, both easy to miss:
+
+- **A templated path must be anchored at config load.** It names no existing file,
+  so the `is_file()` probe in `resolve_widget_paths` cannot match and the path
+  would stay relative — resolved against the daemon's working directory at draw
+  time, not the widget file's. Paths containing `{{` are absolutised lexically
+  (`src/config.rs`).
+- **Nothing is drawn until every key is filled.** The first paint happens with an
+  empty value map, and expanding then yields `eyes-.svg` — a missing file reported
+  on every repaint. `Values::filled()` (missing *or* empty ⇒ not filled) makes the
+  icon wait silently instead.
+
+Frame cadence is the script's `interval`, not the render loop: 250 ms per frame in
+the `eyes` example. Loop-rate animation without a script per frame would need a
+new element field and dirty marking from the tick, like tweens already have.
+
 Frames come from the main loop: every tick marks any unfinished tween's widget
 dirty, so a 180 ms tween is only as smooth as the loop is fast. `--fps` (default
 10) sets the ceiling, and render cost sets the floor — measured on the donut
@@ -726,7 +755,7 @@ so `~/.config` stays configuration instead of growing a `target/` tree. `timeout
 because a Rust script's first run includes a compile; scripts run off the render
 thread, so a slow first tick costs a repaint, not a stalled desktop.
 
-### Tier 1 — unit tests, in-module (56)
+### Tier 1 — unit tests, in-module (57)
 
 They live beside the code they test (`#[cfg(test)] mod tests`), so adding a case
 is one function in the file you are already editing.
@@ -740,7 +769,7 @@ is one function in the file you are already editing.
 | `widget` | `text_fits_its_measured_box` — measure, render into exactly that box, assert the rightmost ink pixel is inside it (the text-units guard) |
 | `live` | CGImage round-trips byte-for-byte against the source pixmap; `write_info_matrix` writes one PNG per bitmapInfo candidate (the empirical record of why `1` is correct) |
 
-### Tier 2 — CLI integration, `tests/cli.rs` (11)
+### Tier 2 — CLI integration, `tests/cli.rs` (12)
 
 Drives the real binary via `env!("CARGO_BIN_EXE_stratum")`; no harness needed.
 

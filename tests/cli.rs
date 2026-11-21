@@ -556,3 +556,64 @@ color = "#ffffff"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An icon path may be a template: the script picks the file, which is what makes
+/// frame-swap animation possible without a renderer that can animate SVG.
+#[test]
+fn an_icon_path_can_be_a_template() {
+    let dir = scratch("icon-template");
+    let shapes = |body: &str| {
+        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">{body}</svg>"#)
+    };
+    std::fs::write(
+        dir.join("eye-open.svg"),
+        shapes(r##"<rect width="40" height="40" fill="#ffffff"/>"##),
+    )
+    .expect("open frame");
+    std::fs::write(dir.join("eye-shut.svg"), shapes("")).expect("shut frame");
+
+    let config = |frame: &str| {
+        format!(
+            r##"
+screen = {{ x = 0, y = 0, w = 60, h = 60 }}
+scale = 2
+
+[[widget]]
+id = "eye"
+anchor = "top-left"
+[[widget.elements]]
+type = "icon"
+svg = "{}/eye-{{{{frame}}}}.svg"
+size = 40
+
+[widget.script]
+command = "echo frame={frame}"
+"##,
+            dir.to_string_lossy()
+        )
+    };
+
+    let mut sizes = Vec::new();
+    for frame in ["open", "shut"] {
+        let cfg = write(&dir, &format!("{frame}.toml"), &config(frame));
+        let out = dir.join(format!("out-{frame}"));
+        let res = run(&[
+            "render",
+            cfg.to_str().expect("path"),
+            "-o",
+            out.to_str().expect("path"),
+        ]);
+        assert!(
+            res.status.success(),
+            "render {frame} failed: {}",
+            stderr(&res)
+        );
+        let png = std::fs::metadata(out.join("eye.png")).expect("eye.png");
+        sizes.push(png.len());
+    }
+    assert_ne!(
+        sizes[0], sizes[1],
+        "the two frames must rasterise different files, got identical sizes {sizes:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

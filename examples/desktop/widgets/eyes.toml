@@ -1,0 +1,28 @@
+# A pair of eyes that blinks every few seconds — middle right.
+#
+# The whole animation is one template in `svg`:
+#
+#     ../assets/eyes-{{frame}}.svg
+#
+# `scripts/eyes.sh` prints `frame=open | half | closed` every 250 ms; each new
+# value repaints the widget, and the icon cache keys on the path, so each frame
+# is rasterised once and then served from cache. No SMIL, no second renderer:
+# `resvg` cannot animate, but it does not have to — the runtime swaps files.
+#
+# To tune it: raise the widget's `interval` for a slower lid, or set
+# `BLINK_EVERY=<runs>` in the script for a fixed pause instead of a random one.
+
+[[widget]]
+id = "eyes"
+anchor = "center-right"
+frame = { x = 24, y = 0 }
+layout = "row"
+
+[[widget.elements]]
+type = "icon"
+svg = "../assets/eyes-{{frame}}.svg"
+size = 26
+
+[widget.script]
+file = "eyes.sh"
+interval = 0.25

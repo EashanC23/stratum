@@ -693,6 +693,30 @@ impl Values {
         (!v.is_empty()).then_some(v)
     }
 
+    /// True when every `{{key}}` in `template` has a value.
+    ///
+    /// A templated resource (an icon path like `eyes-{{frame}}.svg`) must not be
+    /// drawn before its script has answered: the first paint happens with an
+    /// empty value map, and expanding then yields `eyes-.svg` — a missing file,
+    /// reported as an error on every repaint until the value lands. "Not ready"
+    /// is not the same as "broken", so the caller can skip quietly instead.
+    pub fn filled(&self, template: &str) -> bool {
+        let mut rest = template;
+        while let Some(start) = rest.find("{{") {
+            let after = &rest[start + 2..];
+            let Some(end) = after.find("}}") else {
+                return true; // an unterminated brace is literal text, not a key
+            };
+            // Missing *or* empty: `eyes-{{frame}}.svg` with `frame=` set but blank
+            // still resolves to `eyes-.svg`, which is a missing file.
+            if self.get(after[..end].trim()).is_none_or(str::is_empty) {
+                return false;
+            }
+            rest = &after[end + 2..];
+        }
+        true
+    }
+
     /// `{{key}}` substitution. Missing keys expand to the empty string rather
     /// than failing, so a widget keeps painting while its script is broken.
     pub fn expand(&self, template: &str) -> String {

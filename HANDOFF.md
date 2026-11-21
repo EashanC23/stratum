@@ -769,7 +769,7 @@ is one function in the file you are already editing.
 | `widget` | `text_fits_its_measured_box` — measure, render into exactly that box, assert the rightmost ink pixel is inside it (the text-units guard) |
 | `live` | CGImage round-trips byte-for-byte against the source pixmap; `write_info_matrix` writes one PNG per bitmapInfo candidate (the empirical record of why `1` is correct) |
 
-### Tier 2 — CLI integration, `tests/cli.rs` (12)
+### Tier 2 — CLI integration, `tests/cli.rs` (13)
 
 Drives the real binary via `env!("CARGO_BIN_EXE_stratum")`; no harness needed.
 

@@ -12,6 +12,7 @@
 //! themed icon without shipping one file per colour.
 
 use crate::model::Rgba;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -31,6 +32,10 @@ pub struct IconCache {
     /// Last mtime we saw per path, refreshed at most once a second. `get` runs
     /// once per icon per repaint; a `stat` syscall there is pure waste.
     stats: HashMap<PathBuf, (Option<SystemTime>, std::time::Instant)>,
+    /// Intrinsic `width / height` per source, read once. Layout runs before the
+    /// raster exists, so without this an icon reserves a square box and anything
+    /// non-square is clipped. `RefCell` because measuring takes `&Ctx`, not `&mut`.
+    aspects: RefCell<HashMap<PathBuf, Option<f32>>>,
     hits: u64,
     misses: u64,
 }
@@ -40,6 +45,7 @@ impl IconCache {
         IconCache {
             entries: HashMap::new(),
             stats: HashMap::new(),
+            aspects: RefCell::new(HashMap::new()),
             hits: 0,
             misses: 0,
         }
@@ -83,6 +89,24 @@ impl IconCache {
     pub fn clear(&mut self) {
         self.entries.clear();
         self.stats.clear();
+        self.aspects.borrow_mut().clear();
+    }
+
+    /// Intrinsic aspect ratio (width / height) of a source, read once per path.
+    ///
+    /// `size` on an icon is its height, never both dimensions: a 48x24 SVG at
+    /// `size = 26` is 52x26, and reserving 26x26 would clip half of it. `None`
+    /// means the source cannot be read (missing file, unknown format), and the
+    /// caller falls back to a square.
+    pub fn aspect(&self, path: &Path) -> Option<f32> {
+        if let Some(cached) = self.aspects.borrow().get(path) {
+            return *cached;
+        }
+        let measured = intrinsic_aspect(path);
+        self.aspects
+            .borrow_mut()
+            .insert(path.to_path_buf(), measured);
+        measured
     }
 
     /// mtime with a one-second memo, so repaints do not syscall per icon.
@@ -108,6 +132,25 @@ impl Default for IconCache {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Width / height straight from the source, without rasterising at a target size.
+fn intrinsic_aspect(path: &Path) -> Option<f32> {
+    let is_svg = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+    let (w, h) = if is_svg {
+        let data = std::fs::read(path).ok()?;
+        let tree = usvg::Tree::from_data(&data, &usvg::Options::default()).ok()?;
+        let size = tree.size();
+        (size.width(), size.height())
+    } else {
+        let data = std::fs::read(path).ok()?;
+        let pm = Pixmap::decode_png(&data).ok()?;
+        (pm.width() as f32, pm.height() as f32)
+    };
+    (w > 0.0 && h > 0.0).then(|| w / h)
 }
 
 fn load(path: &Path, height_px: u32, tint: Option<Rgba>, scale: f32) -> Result<Pixmap, String> {

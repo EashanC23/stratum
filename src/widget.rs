@@ -81,7 +81,7 @@ fn measure_element(el: &Element, ctx: &Ctx, values: &Values, avail: (f32, f32)) 
         }
         Element::Icon(i) => {
             let pad = i.padding.0;
-            let (w, h) = icon_box(i, avail);
+            let (w, h) = icon_box(i, ctx, values, avail);
             Measured {
                 w: w + pad.horizontal(),
                 h: h + pad.vertical(),
@@ -99,13 +99,32 @@ fn measure_element(el: &Element, ctx: &Ctx, values: &Values, avail: (f32, f32)) 
     }
 }
 
-fn icon_box(spec: &IconSpec, avail: (f32, f32)) -> (f32, f32) {
-    let s = if spec.size > 0.0 {
+/// The icon source with its template expanded, or `None` when it is not ready.
+/// Shared by measuring and drawing so both agree on which file is meant.
+fn icon_path(spec: &IconSpec, values: &Values) -> Option<std::path::PathBuf> {
+    let template = match (&spec.svg, &spec.bitmap) {
+        (Some(p), _) | (_, Some(p)) => p.to_string_lossy().into_owned(),
+        _ => return None,
+    };
+    if !values.filled(&template) {
+        return None;
+    }
+    Some(std::path::PathBuf::from(values.expand(&template)))
+}
+
+fn icon_box(spec: &IconSpec, ctx: &Ctx, values: &Values, avail: (f32, f32)) -> (f32, f32) {
+    let h = if spec.size > 0.0 {
         spec.size
     } else {
         avail.1.clamp(12.0, 24.0)
     };
-    (s, s)
+    // `size` is the height. The width follows the source's aspect ratio, so a
+    // 48x24 icon is 52x26 rather than a clipped 26x26; a square is used only
+    // while the aspect is unknown (a templated path with no value yet).
+    let aspect = icon_path(spec, values)
+        .and_then(|p| ctx.icons.aspect(&p))
+        .unwrap_or(1.0);
+    (h * aspect, h)
 }
 
 /// Resolve the effective string for a text element (`{{key}}` expansion, and
@@ -230,15 +249,10 @@ fn draw_element(
             // frame-swap animation possible without a second renderer — the script
             // emits `frame=...`, the value changes, the widget repaints, and the
             // icon cache sees a different path (its key includes the path).
-            let template = match (&spec.svg, &spec.bitmap) {
-                (Some(p), _) | (_, Some(p)) => p.to_string_lossy().into_owned(),
-                _ => return,
-            };
             // Nothing to draw until every `{{key}}` in the path has a value.
-            if !values.filled(&template) {
+            let Some(path) = icon_path(spec, values) else {
                 return;
-            }
-            let path = std::path::PathBuf::from(values.expand(&template));
+            };
             let target_h = (slot.h - pad.vertical()).max(1.0);
             let height_px = (target_h * ctx.scale).round().max(1.0) as u32;
             match ctx.icons.get(&path, height_px, spec.tint, ctx.scale) {

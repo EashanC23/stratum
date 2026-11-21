@@ -617,3 +617,55 @@ command = "echo frame={frame}"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `size` on an icon is its height; the width follows the source's aspect ratio.
+/// Reservations used to be square, so a 48x24 icon at size 26 was clipped to half.
+#[test]
+fn a_non_square_icon_reserves_its_aspect_ratio() {
+    let dir = scratch("icon-aspect");
+    std::fs::write(
+        dir.join("wide.svg"),
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><rect width="48" height="24" fill="#ffffff"/></svg>"##,
+    )
+    .expect("wide svg");
+
+    let cfg = write(
+        &dir,
+        "wide.toml",
+        &format!(
+            r##"
+screen = {{ x = 0, y = 0, w = 200, h = 100 }}
+scale = 2
+
+[[widget]]
+id = "wide"
+anchor = "top-left"
+[[widget.elements]]
+type = "icon"
+svg = "{}/wide.svg"
+size = 26
+"##,
+            dir.to_string_lossy()
+        ),
+    );
+
+    let out = dir.join("out");
+    let res = run(&[
+        "render",
+        cfg.to_str().expect("path"),
+        "-o",
+        out.to_str().expect("path"),
+    ]);
+    assert!(res.status.success(), "render failed: {}", stderr(&res));
+
+    // PNG IHDR: width and height are big-endian u32 at bytes 16..24.
+    let bytes = std::fs::read(out.join("wide.png")).expect("wide.png");
+    let w = u32::from_be_bytes(bytes[16..20].try_into().expect("w"));
+    let h = u32::from_be_bytes(bytes[20..24].try_into().expect("h"));
+    assert_eq!(
+        (w, h),
+        (104, 52),
+        "48:24 at size 26 and 2x is 104x52, got {w}x{h}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

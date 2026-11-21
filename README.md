@@ -670,7 +670,7 @@ that happens. Widgets repaint only when their values actually change.
 ## Testing
 
 ```sh
-cargo test                     # 76 tests: 57 unit, 12 CLI, 4 examples, 2 golden (+1 doctest)
+cargo test                     # 77 tests: 57 unit, 13 CLI, 4 examples, 2 golden (+1 doctest)
 cargo test --test cli          # drives the real binary: exit codes, PNGs, dump round-trip
 cargo test --test examples     # the docs are executed: both example trees render offline
 cargo test --test golden       # compares 9 widgets × 1x/2x against committed PNGs
@@ -843,7 +843,7 @@ Local project — no public repository or issue tracker yet. Start with
 [rust-url]: https://www.rust-lang.org/
 [platform-shield]: https://img.shields.io/badge/platform-macOS%2011%2B-lightgrey?style=for-the-badge&logo=apple
 [platform-url]: https://www.apple.com/macos/
-[tests-shield]: https://img.shields.io/badge/tests-76%20passing-brightgreen?style=for-the-badge
+[tests-shield]: https://img.shields.io/badge/tests-77%20passing-brightgreen?style=for-the-badge
 [tests-url]: tests/
 [binary-shield]: https://img.shields.io/badge/release-3.7%20MB-blue?style=for-the-badge
 [binary-url]: HANDOFF.md#12-performance-and-resource-profile
